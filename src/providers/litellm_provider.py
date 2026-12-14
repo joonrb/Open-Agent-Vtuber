@@ -72,7 +72,7 @@ class LiteLLMProvider(LLMProvider):
 
         # Set API key in environment if provided (not needed for Ollama)
         if api_key:
-            self._setup_api_key(default_model, api_key)
+            self._setup_api_key(self._resolve_model(default_model), api_key)
 
     def _setup_api_key(self, model: str, api_key: str) -> None:
         """Set up API key based on model provider."""
@@ -103,7 +103,7 @@ class LiteLLMProvider(LLMProvider):
             elif model.startswith("claude-"):
                 return f"anthropic/{model}"
             elif model.startswith("gemini-"):
-                return f"google/{model}"
+                return f"gemini/{model}"
             # Ollama models (qwen, llama, mistral, deepseek, phi, etc.)
             elif any(model.startswith(p) for p in [
                 "qwen", "llama", "mistral", "deepseek", "phi", "codellama",
@@ -145,7 +145,7 @@ class LiteLLMProvider(LLMProvider):
         if max_tokens:
             request_kwargs["max_tokens"] = max_tokens
 
-        if self.api_base:
+        if self.api_base and not (model.startswith("gemini/") and self.api_base == "http://localhost:11434"):
             request_kwargs["api_base"] = self.api_base
 
         if tools:
@@ -318,7 +318,7 @@ class LiteLLMProvider(LLMProvider):
         if max_tokens:
             request_kwargs["max_tokens"] = max_tokens
 
-        if self.api_base:
+        if self.api_base and not (model.startswith("gemini/") and self.api_base == "http://localhost:11434"):
             request_kwargs["api_base"] = self.api_base
 
         if tools:

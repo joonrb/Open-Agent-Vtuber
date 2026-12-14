@@ -93,15 +93,21 @@ def _apply_env_overrides(config: dict[str, Any]) -> dict[str, Any]:
     if "identity" not in config.get("agent", {}):
         config["agent"]["identity"] = {}
 
-    # Provider settings
-    if api_key := os.environ.get("OPENAI_API_KEY"):
-        config["agent"]["provider"]["api_key"] = api_key
-    if api_key := os.environ.get("ANTHROPIC_API_KEY"):
-        config["agent"]["provider"]["api_key"] = api_key
-        config["agent"]["provider"]["name"] = "anthropic"
-
+    # Select the model before loading provider-specific credentials.
+    provider = config["agent"]["provider"]
     if model := os.environ.get("AGENT_MODEL"):
-        config["agent"]["provider"]["model"] = model
+        provider["model"] = model
+    model = provider.get("model", "")
+    if model.startswith(("gemini-", "gemini/")) or provider.get("name") == "gemini":
+        provider["name"] = "gemini"
+        if api_key := os.environ.get("GEMINI_API_KEY"):
+            provider["api_key"] = api_key
+    else:
+        if api_key := os.environ.get("OPENAI_API_KEY"):
+            provider["api_key"] = api_key
+        if api_key := os.environ.get("ANTHROPIC_API_KEY"):
+            provider["api_key"] = api_key
+            provider["name"] = "anthropic"
     if api_base := os.environ.get("AGENT_API_BASE"):
         config["agent"]["provider"]["api_base"] = api_base
 

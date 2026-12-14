@@ -23,6 +23,7 @@ from __future__ import annotations
 import sys
 import re
 import logging
+import os
 from pathlib import Path
 from typing import AsyncIterator, List, Dict, Any, Optional
 from dataclasses import dataclass
@@ -74,7 +75,7 @@ class OpenAgentVTuber(AgentInterface):
     code execution, and more through voice interaction.
 
     Features:
-        - Claude OAuth LLM backend
+        - Claude or Gemini inference
         - 50+ tools via skills system
         - Personality from IDENTITY.yaml
         - Semantic memory with embeddings
@@ -105,8 +106,8 @@ class OpenAgentVTuber(AgentInterface):
         """Initialize the OpenAgentVTuber.
 
         Args:
-            model: Claude model to use
-            enable_web_search: Enable Claude's native web search
+            model: Claude model ID or Gemini model ID with an optional gemini/ prefix
+            enable_web_search: Enable Claude's native search. The WebSkill is also available with Gemini.
             agent_project_path: Path to Open-Agent-Vtuber (auto-detected if empty)
             system_prompt: Override system prompt (uses IDENTITY.yaml if None)
             temperature: LLM temperature
@@ -146,8 +147,9 @@ class OpenAgentVTuber(AgentInterface):
             # Try common locations (cross-platform)
             possible_paths = [
                 Path.home() / "Open-Agent-Vtuber",
+                Path.home() / "namelessProject",
                 Path.home() / "projects" / "Open-Agent-Vtuber",
-                        Path.home() / "Documents" / "Open-Agent-Vtuber",
+                Path.home() / "Documents" / "Open-Agent-Vtuber",
             ]
             for p in possible_paths:
                 if (p / "src").exists():
@@ -168,7 +170,8 @@ class OpenAgentVTuber(AgentInterface):
         logger.info(f"Loading agent from: {project_path}")
 
         # Now import agent components
-        from providers import AnthropicOAuthProvider
+        from dotenv import load_dotenv
+        from providers import AnthropicOAuthProvider, LiteLLMProvider
         from skills import SkillRegistry
         from skills.builtin import (
             FileSystemSkill, ShellSkill, WebSkill, MemorySkill, NotesSkill,
@@ -180,15 +183,20 @@ class OpenAgentVTuber(AgentInterface):
         from providers import OllamaEmbeddingProvider
         from personalization import IdentityManager
 
+        load_dotenv(Path(project_path) / ".env")
         workspace = Path.home() / ".agent"
         workspace.mkdir(parents=True, exist_ok=True)
 
-        # Set up Claude OAuth provider
-        self._provider = AnthropicOAuthProvider(
-            default_model=self.config.model,
-            timeout=120.0,
-            enable_web_search=self.config.enable_web_search,
-        )
+        if self.config.model.startswith(("gemini-", "gemini/")):
+            if not os.getenv("GEMINI_API_KEY"):
+                raise RuntimeError("Set GEMINI_API_KEY in the environment or the agent project's .env file.")
+            self._provider = LiteLLMProvider(default_model=self.config.model, api_base=None, timeout=120.0)
+        else:
+            self._provider = AnthropicOAuthProvider(
+                default_model=self.config.model,
+                timeout=120.0,
+                enable_web_search=self.config.enable_web_search,
+            )
 
         # Set up memory
         db_path = workspace / "memory.db"
@@ -268,6 +276,13 @@ You are speaking through a VTuber avatar with voice synthesis. Keep these in min
 6. **Emotions**: Express emotions naturally - the system will detect them for avatar animation
 """
 
+        reply_language = os.getenv("VTUBER_REPLY_LANGUAGE", "").strip().lower()
+        if reply_language in {"en", "ko"}:
+            language = "English" if reply_language == "en" else "Korean"
+            vtuber_instructions += (
+                f"\nReply in natural {language} by default, including to short or mixed-language "
+                "speech transcripts. Use another language when the user explicitly requests it.\n"
+            )
         return base_prompt + vtuber_instructions
 
     def _detect_emotion(self, text: str) -> str:
@@ -373,6 +388,11 @@ You are speaking through a VTuber avatar with voice synthesis. Keep these in min
         else:
             input_text = str(user_input)
 
+        reply_language = os.getenv("VTUBER_REPLY_LANGUAGE", "").strip().lower()
+        use_korean = reply_language == "ko" or (
+            reply_language != "en" and bool(re.search(r"[가-힣]", input_text))
+        )
+
         # Extract images from BatchInput (for visual perception)
         images = []
         if hasattr(user_input, 'images') and user_input.images:
@@ -384,9 +404,10 @@ You are speaking through a VTuber avatar with voice synthesis. Keep these in min
                     ))
 
         if not input_text.strip() and not images:
+            message = "잘 못 들었어요. 다시 말씀해 주세요." if use_korean else "I didn't catch that."
             yield SentenceOutput(
-                display_text=DisplayText(text="I didn't catch that."),
-                tts_text="I didn't catch that.",
+                display_text=DisplayText(text=message),
+                tts_text=message,
                 actions=Actions(),
             )
             return
@@ -426,10 +447,11 @@ You are speaking through a VTuber avatar with voice synthesis. Keep these in min
                     temperature=self.config.temperature,
                 )
             except Exception as e:
-                logger.error(f"Provider error: {e}")
+                logger.error("VTuber provider error: %s (HTTP status: %s)", type(e).__name__, getattr(e, "status_code", None))
+                message = "응답을 처리하지 못했어요. 다시 시도해 주세요." if use_korean else "I couldn't process that. Please try again."
                 yield SentenceOutput(
-                    display_text=DisplayText(text="I'm having trouble processing that."),
-                    tts_text="I'm having trouble processing that request.",
+                    display_text=DisplayText(text=message),
+                    tts_text=message,
                     actions=Actions(expressions=["sad"]),
                 )
                 return
@@ -469,9 +491,10 @@ You are speaking through a VTuber avatar with voice synthesis. Keep these in min
                 break
 
         if not full_response:
+            message = "응답을 생성하지 못했어요." if use_korean else "I couldn't generate a response."
             yield SentenceOutput(
-                display_text=DisplayText(text="I couldn't generate a response."),
-                tts_text="I couldn't generate a response.",
+                display_text=DisplayText(text=message),
+                tts_text=message,
                 actions=Actions(),
             )
             return

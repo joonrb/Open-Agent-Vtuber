@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Optional
@@ -84,6 +85,9 @@ def chat(
     # Override settings if provided
     if model:
         config.agent.provider.model = model
+        if model.startswith(("gemini-", "gemini/")):
+            config.agent.provider.name = "gemini"
+            config.agent.provider.api_key = os.getenv("GEMINI_API_KEY")
 
     tools_status = "[green]enabled[/green]" if tools else "[yellow]disabled[/yellow]"
     console.print(Panel(
@@ -576,7 +580,7 @@ def telegram(
     ),
     model: str = typer.Option(
         "claude-sonnet-4-20250514", "--model", "-m",
-        help="Claude model to use (e.g., claude-sonnet-4-20250514, claude-opus-4-20250514, claude-haiku-3-20250307)"
+        help="Claude model ID or a Gemini model ID (e.g., gemini/gemini-3.5-flash-lite)"
     ),
     no_web_search: bool = typer.Option(
         False, "--no-web-search",
@@ -584,7 +588,7 @@ def telegram(
     ),
     no_claude: bool = typer.Option(
         False, "--no-claude",
-        help="Disable Claude OAuth and use local LLM instead"
+        help="Use the configured LiteLLM provider instead of Claude OAuth"
     ),
     verbose: bool = typer.Option(
         False, "--verbose", "-v",
@@ -604,7 +608,12 @@ def telegram(
     config = get_config(config_path)
 
     # Defaults: Claude enabled, web search enabled
-    use_claude = not no_claude
+    use_gemini = model.startswith(("gemini-", "gemini/"))
+    if use_gemini:
+        config.agent.provider.model = model
+        config.agent.provider.name = "gemini"
+        config.agent.provider.api_key = os.getenv("GEMINI_API_KEY")
+    use_claude = not (no_claude or use_gemini)
     web_search = not no_web_search
 
     # Check for token
