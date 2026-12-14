@@ -1,0 +1,45 @@
+# Python and local tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.agent/
+.claude/
+.codex/
+config.yaml
+config.yml
+conf.yaml
+conf.yml
+IDENTITY.yaml
+credentials*.json
+*credentials*.json
+client_secret*
+*token*.json
+*.pem
+*.key
+*.pfx
+
+# Runtime data and local exports
+*.db
+*.db-*
+*.sqlite*
+*.session*
+*.jsonl
+*.log
+chat_history/
+sessions/
+logs/
+screenshots/
+cache/
+NAMELESS_AGENT_TECHNICAL_AUDIT.md
