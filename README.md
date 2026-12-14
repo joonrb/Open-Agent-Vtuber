@@ -12,21 +12,95 @@ Open-Agent-Vtuber connects a tool-using Python assistant to the Open-LLM-VTuber 
 
 The clips show the browser interface with live speech and replies. Long waits were shortened. [View all release assets](https://github.com/joonrb/Open-Agent-Vtuber/releases/tag/v0.1.0).
 
-## Try Gemini in the terminal
+## How to use
 
-1. Clone this repository and use Python 3.11 or 3.12. In the project directory, install it with `python -m pip install -e .`.
-2. Copy `.env.example` to `.env` and add your [Google AI Studio API key](https://aistudio.google.com/apikey). Leave `AGENT_API_BASE` unset for Gemini. The project ignores `.env` in Git.
+### 1. Clone and install
 
-   ```dotenv
-   GEMINI_API_KEY=your_key_here
-   AGENT_MODEL=gemini/gemini-3.5-flash-lite
-   ```
+Install Git and Python 3.11 or 3.12. Run the commands for your shell.
 
-3. Run `agent chat --no-tools` for a first test. Run `agent chat` to enable the configured skills. Start with a public lookup, such as a request to search the official Python documentation for what asyncio does.
+**Windows PowerShell**
 
-For local inference, start Ollama with the `qwen2.5:14b` model and set `AGENT_MODEL=ollama/qwen2.5:14b`. The default local embedding model for semantic memory is `nomic-embed-text`. Local chat can run without a cloud key.
+```powershell
+git clone https://github.com/joonrb/Open-Agent-Vtuber.git
+Set-Location Open-Agent-Vtuber
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+Copy-Item .env.example .env
+```
 
-## Run the voice and avatar app
+Use `py -3.12` if you installed Python 3.12. The commands use the environment's executables directly.
+
+**macOS or Linux**
+
+```sh
+git clone https://github.com/joonrb/Open-Agent-Vtuber.git
+cd Open-Agent-Vtuber
+python3 -m venv .venv
+./.venv/bin/python -m pip install -e .
+cp .env.example .env
+```
+
+Check `python3 --version` first. Reuse an existing `.env` when updating an installation.
+
+### 2. Choose an LLM provider
+
+Open `.env` in the repository root and use **one** of the examples below. Replace the placeholder with your own key or set the same variable in the process environment. Git ignores `.env`. Existing environment variables take precedence over the file, so clear stale provider settings when switching accounts or endpoints.
+
+**Gemini** uses a [Google AI Studio key](https://aistudio.google.com/apikey). Leave `AGENT_API_BASE` unset for the standard Gemini endpoint.
+
+```dotenv
+GEMINI_API_KEY=your_google_ai_studio_key
+AGENT_MODEL=gemini/gemini-3.5-flash-lite
+```
+
+**Claude** uses an [Anthropic Console key](https://platform.claude.com/settings/keys). The Claude example uses the terminal's LiteLLM path with the Anthropic API base.
+
+```dotenv
+ANTHROPIC_API_KEY=your_anthropic_api_key
+AGENT_MODEL=anthropic/claude-haiku-4-5-20251001
+AGENT_API_BASE=https://api.anthropic.com
+```
+
+**OpenAI** uses an [OpenAI API key](https://platform.openai.com/api-keys). Use a Chat Completions model available to your account.
+
+```dotenv
+OPENAI_API_KEY=your_openai_api_key
+AGENT_MODEL=openai/gpt-4.1-mini
+AGENT_API_BASE=https://api.openai.com/v1
+```
+
+**Ollama** runs locally without a cloud API key. Start [Ollama](https://ollama.com/), run `ollama pull qwen2.5:14b`, and set the local endpoint. You can substitute a model you already installed. Semantic memory uses `nomic-embed-text` by default. Pull that embedding model if you want to use semantic memory.
+
+```dotenv
+AGENT_MODEL=ollama/qwen2.5:14b
+AGENT_API_BASE=http://localhost:11434
+```
+
+### 3. Start chatting
+
+From the repository root, start a text-only session:
+
+- **Windows:** `.\.venv\Scripts\agent.exe chat --no-tools`
+- **macOS or Linux:** `./.venv/bin/agent chat --no-tools`
+
+Type a short prompt such as “Reply with one sentence introducing yourself.” Type `exit` to quit. Once text chat works, run `agent chat --tools` using the same virtual environment. For a first tool test, try a public web lookup.
+
+### 4. Customize your assistant
+
+- **Model:** change `AGENT_MODEL` in `.env` for terminal and configured channel use. The VTuber host selects its own model in `conf.yaml`.
+- **Persona:** pass `--system "You are a concise technical assistant."` to `agent chat` for one session. To persist it, create `IDENTITY.yaml` in the agent workspace, which defaults to `~/.agent`.
+
+  ```yaml
+  name: Atlas
+  system_prompt: Explain technical topics in plain language.
+  communication_style: concise and friendly
+  personality_traits: [curious, direct]
+  ```
+
+- **Workspace:** set `AGENT_WORKSPACE` to a folder of your choice for the terminal and channel entry points. To relocate the SQLite memory database as well, set `AGENT_MEMORY_DB_PATH` explicitly. The VTuber adapter currently uses `~/.agent` for its identity and tool workspace.
+- **Settings:** `agent chat --help` lists flags. Pass `--config path/to/config.yaml` to load a separate configuration.
+
+## Optional: run the voice and avatar app
 
 The [Open-LLM-VTuber host](https://github.com/Open-LLM-VTuber/Open-LLM-VTuber) supplies the browser UI, WebSocket server, speech recognition, TTS, and avatar. Use Python 3.11 or 3.12 for the host environment if you intend to install this package into it.
 
